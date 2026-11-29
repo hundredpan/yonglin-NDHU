@@ -476,7 +476,7 @@ const hhmm = d => pad(d.getHours()) + ":" + pad(d.getMinutes());
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 
 /* 🙋 我的人物提示文字：滑鼠移過去或點一下頭像時出現，想換句子改這裡就好 */
-const ME_TIP = "我是東華分校執秘 👋<br>有任何問題都歡迎找我！";
+const ME_TIP = "哈囉 👋<br>網站還在測試中喔！";
 $("#meTip").innerHTML = ME_TIP;
 $("#me .me-btn").addEventListener("click", e => { e.stopPropagation(); $("#me").classList.toggle("show"); });
 document.addEventListener("click", () => $("#me").classList.remove("show"));   // 點其他地方就收起來
@@ -493,7 +493,7 @@ tick(); setInterval(tick, 5000);   // 每 5 秒檢查一次，換分鐘時最多
 
 /* 跑馬燈：要換公告，改下面這個清單就好（可以放好幾句，會依序輪播） */
 const MARQUEE = [
-  "上班路上請注意行車安全"
+  "上班路上請注意行車安全""提早出門 小心騎車"
 ];
 (function marquee(){
   const el = $("#mq");
