@@ -42,7 +42,6 @@ a{color:inherit}
   border:3px solid var(--line); background-color:#7fc4e8;
 }
 .tools{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
-.clock{font-family:ui-monospace,Menlo,Consolas,monospace; color:#d6ecd9; font-size:14px; min-width:4.5em; text-align:right}
 .pxbtn{
   font:inherit; font-weight:800; font-size:15px; color:#1a1a1a; background:var(--accent);
   border:3px solid var(--line); padding:8px 14px; cursor:pointer;
@@ -60,6 +59,25 @@ main{max-width:1200px; margin:0 auto; padding:16px; display:grid; gap:18px}
 .war{display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:16px; align-items:start}
 @media (max-width:920px){ .war{grid-template-columns:1fr} }
 .stage{overflow:hidden}
+/* 戰情室上方：今天日期、星期、時間 */
+.datebar{
+  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 12px;
+  padding:8px 12px; background:var(--panel2); border-bottom:4px solid var(--line); font-weight:800;
+}
+.datebar .date{font-size:16px; letter-spacing:.04em}
+.datebar .now{font-family:ui-monospace,Menlo,Consolas,monospace; font-size:20px; color:var(--head)}
+/* 跑馬燈（像 LED 看板） */
+.marquee{
+  position:relative; overflow:hidden; white-space:nowrap; background:#1F3326; color:var(--accent);
+  border-bottom:4px solid var(--line); font-weight:800; font-size:15px; padding:6px 0 6px 2.6em;
+}
+.marquee::before{
+  content:"📢"; position:absolute; left:0; top:0; bottom:0; z-index:1; width:2.4em;
+  display:flex; align-items:center; justify-content:center; background:#1F3326; border-right:3px solid var(--accent);
+}
+.mq-track{display:inline-block; padding-left:100%; animation:mq 16s linear infinite}
+@keyframes mq{to{transform:translateX(-100%)}}
+@media (max-width:480px){ .datebar .date{font-size:14px} .datebar .now{font-size:17px} }
 .stage-head{
   display:flex; justify-content:space-between; align-items:center; gap:8px;
   padding:8px 12px; background:var(--head); color:var(--head-ink); border-bottom:4px solid var(--line); font-weight:800;
@@ -177,7 +195,7 @@ td .chip{display:inline-block; background:var(--panel2); border:2px solid var(--
 .rules mark{background:var(--accent); color:#1a1a1a}
 .empty{color:var(--muted); text-align:center; padding:12px}
 
-@media (prefers-reduced-motion:reduce){ *{animation:none!important; transition:none!important} }
+@media (prefers-reduced-motion:reduce){ *{animation:none!important; transition:none!important} .mq-track{padding-left:12px} }
 </style>
 </head>
 <body>
@@ -190,7 +208,6 @@ td .chip{display:inline-block; background:var(--panel2); border:2px solid var(--
     </div>
   </div>
   <div class="tools">
-    <span class="clock" id="clock">--:--</span>
     <button class="pxbtn ghost" type="button" data-open="dlgRef">📖 分校快查</button>
   </div>
 </header>
@@ -198,10 +215,15 @@ td .chip{display:inline-block; background:var(--panel2); border:2px solid var(--
 <main>
   <div class="war">
     <section class="pxbox stage" aria-label="東華分校即時戰情室">
+      <div class="datebar">
+        <span class="date" id="today">📅 ---</span>
+        <span class="now" id="clock">--:--</span>
+      </div>
       <div class="stage-head">
         <span>🏔️ 東華分校即時戰情室</span>
         <span class="live">LIVE（模擬）</span>
       </div>
+      <div class="marquee" role="marquee" aria-label="公告"><span class="mq-track" id="mq"></span></div>
       <div class="canvas-wrap" id="wrap">
         <canvas id="scene" width="384" height="216" role="img" aria-label="像素風戰情室：山腳下的永齡辦公室、合作國小與野餐休憩區，小人代表課輔老師的即時狀態"></canvas>
         <div class="tip" id="tip"></div>
@@ -351,7 +373,6 @@ const SCHEMA = {
     { tag: "會議", q: "團隊會議什麼時候？", a: "每週二中午，團隊教室：A429、C405、A437、B412、C403。" },
     { tag: "教具", q: "教具、桌遊、教師手冊可以借多久？", a: "教具 60 天、桌遊 30 天、教師手冊 180 天；逾期每日 5 元。" },
     { tag: "教具", q: "教具倉庫在哪些櫃位？", a: "倉庫分 A～I 共 9 個櫃位，借還請至「門二」掃碼登記。" },
-    { tag: "薪資", q: "鐘點費怎麼算？", a: "英數班（例如鑄強A、嘉里B，或只寫校名）按時數 405 元／時；國數班（名稱後接年級，例如忠孝三甲）按節數 405 元／節。導師會議與團隊月會按基本工資時薪，期末統一核發。" },
     { tag: "薪資", q: "為什麼這個月少了半堂？", a: "每月只發整數堂，0.5 堂會留到下個月合併；學期末剩下的 0.5 堂會無條件進位為 1 堂。" }
   ]
 };
@@ -383,7 +404,7 @@ function staffFor(school, billing){
 }
 SCHEMA.staffFor = staffFor;
 
-/* ===== 115-1 學期 36 班：班級 → 負責專員（依 1151 清冊整理，不含任何老師個資） =====
+/* ===== 115-1 學期 36 班：班級 → 主責專員（依 1151 清冊整理，不含任何老師個資） =====
    ※「中城AB」這種寫法會自動拆成中城A、中城B；全形字母（Ｃ）會自動轉半形。 */
 const CLASSES = {
   "芷盈": ["嘉里A", "嘉里B", "鑄強A", "忠孝A", "忠孝B", "忠孝C"],
@@ -412,8 +433,26 @@ const pad = n => String(n).padStart(2, "0");
 const hhmm = d => pad(d.getHours()) + ":" + pad(d.getMinutes());
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 
-function tick(){ $("#clock").textContent = hhmm(new Date()); }
-tick(); setInterval(tick, 10000);
+/* 戰情室上方的日期、星期、時間（西元年） */
+const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+function tick(){
+  const d = new Date();
+  $("#today").textContent = `📅 ${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日　星期${WEEK[d.getDay()]}`;
+  $("#clock").textContent = hhmm(d);
+}
+tick(); setInterval(tick, 5000);   // 每 5 秒檢查一次，換分鐘時最多慢 5 秒
+
+/* 跑馬燈：要換公告，改下面這個清單就好（可以放好幾句，會依序輪播） */
+const MARQUEE = [
+  "上班路上請注意行車安全"
+];
+(function marquee(){
+  const el = $("#mq");
+  el.textContent = MARQUEE.join("　　🛵　　");
+  // 依文字長度調整速度，長短公告看起來一樣快（每秒約 70 像素）
+  const fit = () => { el.style.animationDuration = Math.max(8, (el.parentElement.clientWidth + el.scrollWidth) / 70) + "s"; };
+  fit(); addEventListener("resize", fit);
+})();
 
 document.querySelectorAll("[data-open]").forEach(b =>
   b.addEventListener("click", () => document.getElementById(b.dataset.open).showModal()));
@@ -444,7 +483,7 @@ function renderRules(q){
   const hl = t => q ? esc(t).split(esc(q)).join(`<mark>${esc(q)}</mark>`) : esc(t);
   $("#ruleList").innerHTML = hit.length
     ? hit.map(r => `<li><span class="tag">${esc(r.tag)}</span><b>${hl(r.q)}</b><div>${hl(r.a)}</div></li>`).join("")
-    : `<li class="empty">找不到「${esc(q)}」相關規範，請洽負責專員。</li>`;
+    : `<li class="empty">找不到「${esc(q)}」相關規範，請洽主責專員。</li>`;
 }
 $("#ruleSearch").addEventListener("input", e => renderRules(e.target.value));
 renderRules("");
@@ -582,12 +621,18 @@ const wrap = $("#wrap");
 
 /* ---- 模擬課輔老師 ---- */
 const HAIR = ["#2b1d14", "#4a3020", "#1a1a1a", "#6b4a2f", "#3a2a3a"];
+/* 🛵 機車族：每 3 個小人有 1 個騎機車，換地點時會騎上步道、沿路騎過去，到了再下車 */
+const SCOOTER = ["#ef476f", "#4fc3f7", "#ffd166", "#f4f4f4", "#9b7fd4"];
+const HELMET  = ["#ffffff", "#ef476f", "#ffd166", "#2f7d4a", "#3b5f8c"];
+const ROAD_Y = 169;   // 步道中間的高度
 const keys = Object.keys(STATUS);
 const sprites = Array.from({ length: 24 }, (_, i) => {
   const u = SCHEMA.classes[(i * 7) % SCHEMA.classes.length];
   const st = keys[Math.floor(Math.random() * keys.length)];
   const s = { id: i + 1, name: `#${pad(i + 1)} ${u.cls}`, staff: u.staff, status: st,
               hair: HAIR[i % HAIR.length], x: 0, y: 0, tx: 0, ty: 0, idle: 0, step: 0,
+              rider: i % 3 === 0, ride: false, route: [], dir: 1,
+              scooter: SCOOTER[i % SCOOTER.length], helmet: HELMET[(i * 2) % HELMET.length],
               since: new Date(), next: performance.now() + rnd(3000, 15000) };
   placeIn(s, true);
   return s;
@@ -606,6 +651,10 @@ function changeStatus(s){
   s.status = opts[Math.floor(Math.random() * opts.length)];
   s.since = new Date();
   placeIn(s, false);
+  if (s.rider && Math.abs(s.tx - s.x) > 20){          // 機車族：先騎上步道 → 沿步道騎 → 再騎到目的地
+    s.route = [[s.tx, ROAD_Y], [s.tx, s.ty]];
+    s.tx = s.x; s.ty = ROAD_Y; s.ride = true;
+  }
 }
 
 function renderLegend(){
@@ -617,6 +666,7 @@ function renderLegend(){
 /* ---- 繪製小人 ---- */
 let selected = null;
 function drawSprite(s, t){
+  if (s.ride) return drawRider(s, t);
   const x = Math.round(s.x), y = Math.round(s.y), col = STATUS[s.status].color;
   R(x - 2, y, 5, 1, "rgba(0,0,0,.28)");                // 影子
   const moving = Math.hypot(s.tx - s.x, s.ty - s.y) > 0.6;
@@ -633,6 +683,34 @@ function drawSprite(s, t){
     if (s.status === "pend") R(x, y - 13, 1, 1, "#0b0f1a");
   }
   if (s === selected){ R(x - 4, y + 2, 9, 1, "#ffd166"); R(x - 4, y - 16, 9, 1, "#ffd166"); }
+}
+
+/* ---- 騎機車的小人（面向行進方向） ---- */
+function drawRider(s, t){
+  const x = Math.round(s.x), y = Math.round(s.y), col = STATUS[s.status].color, dir = s.dir;
+  const P = (dx, dy, w, h, c) => R(dir > 0 ? x + dx : x - dx - w + 1, y + dy, w, h, c);   // 自動左右翻轉
+  const bump = Math.floor(t / 120) % 2;                       // 騎車時輕輕上下晃
+  P(-6, 0, 13, 1, "rgba(0,0,0,.28)");                         // 影子
+  P(-5, -2, 3, 2, "#1a1a1a"); P(3, -2, 3, 2, "#1a1a1a");     // 前後輪
+  P(-4, -2 + bump, 1, 1, "#9aa3ad"); P(4, -2 + (1 - bump), 1, 1, "#9aa3ad");  // 輪框轉動
+  P(-2, -3, 5, 1, "#2d2d3a");                                 // 踏板
+  P(-6, -5 - bump, 5, 3, s.scooter);                          // 車尾
+  P(-5, -6 - bump, 4, 1, "#2d2d3a");                          // 座墊
+  P(3, -8 - bump, 2, 6, s.scooter);                           // 車頭擋板
+  P(3, -9 - bump, 3, 1, "#2d2d3a");                           // 把手
+  P(5, -7 - bump, 1, 1, "#ffe08a");                           // 大燈
+  P(-1, -4 - bump, 3, 1, "#2d2d3a");                          // 腳
+  P(-3, -9 - bump, 4, 3, col);                                // 身體（狀態顏色）
+  P(1, -8 - bump, 2, 1, col);                                 // 手扶把手
+  P(-2, -11 - bump, 3, 2, "#f1c27d");                         // 臉
+  P(-2, -13 - bump, 3, 2, s.helmet); P(-3, -12 - bump, 1, 1, s.helmet);  // 安全帽
+  P(0, -11 - bump, 1, 1, "#0b0f1a");                          // 眼睛
+  const blink = s.status === "pend" && Math.floor(t / 400) % 2;
+  if (!blink){
+    R(x - 2, y - 19 - bump, 5, 4, "#0b0f1a"); R(x - 1, y - 18 - bump, 3, 2, col);
+    if (s.status === "pend") R(x, y - 18 - bump, 1, 1, "#0b0f1a");
+  }
+  if (s === selected){ R(x - 7, y + 2, 15, 1, "#ffd166"); R(x - 7, y - 21, 15, 1, "#ffd166"); }
 }
 
 /* ---- 飄過的雲 ---- */
@@ -656,7 +734,13 @@ function frame(t){
   for (const s of sprites){
     if (t > s.next){ changeStatus(s); s.next = t + rnd(6000, 18000); changed = true; }
     const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy);
-    if (d > 0.6){ const v = Math.min(d, 0.022 * dt); s.x += dx / d * v; s.y += dy / d * v; }
+    if (d > 0.6){
+      const v = Math.min(d, (s.ride ? 0.065 : 0.022) * dt);   // 騎車比走路快 3 倍
+      s.x += dx / d * v; s.y += dy / d * v;
+      if (Math.abs(dx) > 0.3) s.dir = dx > 0 ? 1 : -1;
+    }
+    else if (s.route.length){ [s.tx, s.ty] = s.route.shift(); }
+    else if (s.ride){ s.ride = false; s.idle = rnd(1500, 4000); if (s === selected) showTip(s); }   // 到了，下車
     else if ((s.idle -= dt) < 0){                      // 原地閒晃
       const z = ZONES[STATUS[s.status].zone];
       s.tx = Math.max(z.x0, Math.min(z.x1, s.x + rnd(-14, 14)));
@@ -680,7 +764,7 @@ function toCanvas(e){
 }
 function showTip(s){
   const st = STATUS[s.status];
-  tip.innerHTML = `<b>${esc(s.name)}</b>狀態：<span style="color:${st.color}">${st.label}</span><br>負責專員：${esc(s.staff)}<br>更新：${hhmm(s.since)}`;
+  tip.innerHTML = `<b>${esc(s.name)}${s.ride ? "　🛵 騎車移動中" : ""}</b>狀態：<span style="color:${st.color}">${st.label}</span><br>主責專員：${esc(s.staff)}<br>更新：${hhmm(s.since)}`;
   tip.style.display = "block"; moveTip(s);
 }
 function moveTip(s){
