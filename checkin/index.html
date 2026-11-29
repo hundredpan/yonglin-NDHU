@@ -56,6 +56,7 @@ input,select,textarea{
   background:#0f1524; border:3px solid var(--line); border-radius:0;
 }
 textarea{min-height:76px; resize:vertical}
+select:disabled{opacity:.55; cursor:not-allowed}
 input:focus,select:focus,textarea:focus{outline:3px solid var(--accent); outline-offset:0}
 .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
 .btn{
@@ -292,7 +293,6 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--accent); outline
   </section>
 </main>
 
-<datalist id="unitList"></datalist>
 
 <script>
 /* =====================================================================
@@ -484,43 +484,79 @@ function requireMe(msgEl){
 }
 
 /* ===================== 學校／班別選擇器（共用） ===================== */
-$("#unitList").innerHTML = SCHEMA.classes.map(c => `<option value="${esc(c.cls)}">${esc(c.staff)}</option>`).join("");
+/* 學校依「筆畫」排列：先比第一個字的筆畫數；筆畫一樣時，依起筆（點、橫、直、撇）；
+   再一樣就比第二個字的筆畫。新增學校時，照筆畫插進這個清單就好；
+   沒寫進清單的學校會自動排在最後面。 */
+const SCHOOL_ORDER = [
+  "太昌",            // 4 畫（起筆橫）
+  "中正", "中城",    // 4 畫（起筆直）：正 5 畫、城 10 畫
+  "化仁",            // 4 畫（起筆撇）
+  "吉安", "光華",    // 6 畫：吉起筆橫、光起筆直
+  "忠孝", "卓楓", "佳民", // 8 畫
+  "南華",            // 9 畫
+  "富里",            // 12 畫
+  "溪口", "源城",    // 13 畫：口 3 畫、城 10 畫
+  "嘉里",            // 14 畫
+  "樂合",            // 15 畫
+  "豐裡",            // 18 畫
+  "鑄強"             // 22 畫
+];
+const schoolRank = s => { const i = SCHOOL_ORDER.indexOf(s); return i < 0 ? 999 : i; };
+const PICK_SCHOOLS = [...new Set(SCHEMA.classes.map(c => c.school))]
+  .sort((a, b) => schoolRank(a) - schoolRank(b) || a.localeCompare(b, "zh-Hant"));
+/* 班別排序：英數班（A、B、C）在前，國數班依年級（二甲、三甲、三乙…）在後 */
+const GRADE_NUM = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6 };
+function classKey(cls, school){
+  const rest = cls.slice(school.length);
+  return GRADE_NUM[rest[0]] ? "1" + GRADE_NUM[rest[0]] + rest.slice(1) : "0" + rest;
+}
+function classesOf(school){
+  return SCHEMA.classes.filter(c => c.school === school).map(c => c.cls)
+    .sort((a, b) => classKey(a, school).localeCompare(classKey(b, school), "zh-Hant"));
+}
+function fillClasses(p, keep){
+  const school = $(`#${p}-school`).value, sel = $(`#${p}-class`);
+  const list = school ? classesOf(school) : [];
+  sel.disabled = !school;
+  sel.innerHTML = `<option value="">${school ? "請選擇班別" : "請先選學校"}</option>` +
+    list.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  if (keep && list.includes(keep)) sel.value = keep;
+  else if (list.length === 1) sel.value = list[0];      // 這間學校只有一班 → 直接幫你選好
+}
 function mountPicker(el){
   const p = el.dataset.picker, opt = el.dataset.optional;
   el.innerHTML = `
     <div class="grid2">
       <label class="field"><span>學校${opt ? "" : " <em>*</em>"}</span>
-        <select id="${p}-school"><option value="">請選擇</option>${SCHEMA.schools.map(s => `<option>${esc(s)}</option>`).join("")}</select></label>
+        <select id="${p}-school"><option value="">請選擇</option>${PICK_SCHOOLS.map(s => `<option>${esc(s)}</option>`).join("")}</select></label>
       <label class="field"><span>班別${opt ? "" : " <em>*</em>"}</span>
-        <input id="${p}-class" list="unitList" placeholder="例如 忠孝A、忠孝三甲"></label>
+        <select id="${p}-class" disabled><option value="">請先選學校</option></select></label>
     </div>
     <div class="info" id="${p}-info"></div>`;
   const sch = $(`#${p}-school`), cls = $(`#${p}-class`);
-  cls.addEventListener("input", () => {               // 打班別時自動帶出學校
-    const s = schoolOf(cls.value);
-    if (SCHEMA.schools.includes(s)) sch.value = s;
-    updatePickerInfo(p);
-  });
-  sch.addEventListener("change", () => updatePickerInfo(p));
+  sch.addEventListener("change", () => { fillClasses(p); updatePickerInfo(p); });   // 換學校 → 班別清單跟著換
+  cls.addEventListener("change", () => updatePickerInfo(p));
 }
 function readPicker(p){
   const cls = normCls($(`#${p}-class`).value);
-  const school = $(`#${p}-school`).value || (SCHEMA.schools.includes(schoolOf(cls)) ? schoolOf(cls) : "");
+  const school = $(`#${p}-school`).value;
   const billing = classifyClass(cls);
-  return { school, cls, billing, staff: staffOfClass(cls, school) };
+  return { school, cls, billing, staff: cls ? staffOfClass(cls, school) : "" };
 }
 function updatePickerInfo(p){
   const v = readPicker(p), box = $(`#${p}-info`);
+  if (p === "c") refreshToday();
+  if (p === "l" || p === "s") updateLeaveNotice();
   if (!v.cls){ box.innerHTML = ""; return; }
   const b = SCHEMA.billing[v.billing];
   box.innerHTML = `<span class="chip ${v.billing}">${b.label}・按${b.unit}計薪</span>` +
-    (v.staff ? `<span class="chip">負責專員：${esc(v.staff)}</span>` : `<span class="chip">請選擇學校</span>`);
-  if (p === "c") refreshToday();
-  if (p === "l" || p === "s") updateLeaveNotice();
+    (v.staff ? `<span class="chip">負責專員：${esc(v.staff)}</span>` : "");
 }
 function setPicker(p, school, cls){
-  if (school) $(`#${p}-school`).value = school;
-  if (cls) $(`#${p}-class`).value = cls;
+  cls = normCls(cls || "");
+  if (!school && cls) school = schoolOf(cls);
+  $(`#${p}-school`).value = PICK_SCHOOLS.includes(school) ? school : "";
+  fillClasses(p, cls);
   updatePickerInfo(p);
 }
 $$("[data-picker]").forEach(mountPicker);
@@ -580,7 +616,7 @@ $("#btnIn").addEventListener("click", e => {
     const t = nowHM(), d = today();
     const res = await post("clock", { date: d, time: t, type: "簽到", source: "現場", school: c.school, cls: c.cls,
       billing: c.billing, staff: c.staff, teacher: c.me, term: termOf(d) });
-    store.set(todayKey(), { ...r, "簽到": t });
+    store.set(todayKey(), { ...r, "簽到": t }); refreshToday();
     done("簽到完成，上課加油！", [["班別", c.cls], ["老師", c.me], ["時間", `${d} ${t}`]], res, "🕘");
   });
 });
@@ -659,7 +695,7 @@ $("#outForm").addEventListener("submit", e => {
     const res = await post("clock", { date: d, time: t, type: "簽退", source: "現場", school: c.school, cls: c.cls,
       billing: c.billing, staff: c.staff, teacher: c.me, term: termOf(d),
       safety: safe.map(x => x.value), points: Object.keys(points).length ? points : null, photo: photoData });
-    const r = store.get(todayKey(), {}); store.set(todayKey(), { ...r, "簽退": t });
+    const r = store.get(todayKey(), {}); store.set(todayKey(), { ...r, "簽退": t }); refreshToday();
     const hadPhoto = !!photoData;
     // 重置表單
     safe.forEach(x => x.checked = false); $("#pointRows").innerHTML = ""; addPointRow();
@@ -767,7 +803,6 @@ $("#leaveForm").addEventListener("submit", e => {
       teacher: me, leaveType: type, reason: $("#l-reason").value.trim(), sub, subCls: S.cls, subStaff: S.staff,
       cross, lateNotice: lead < SCHEMA.leaveNoticeDays, handover: hand, term: termOf(d) });
     ["#l-type", "#l-reason", "#l-sub", "#l-hand"].forEach(s => $(s).value = ""); setPicker("s", "", "");
-    $("#s-school").value = ""; updatePickerInfo("s");
     done("請假單已送出", [["請假日期", d], ["班別", L.cls], ["代課老師", sub], ["通知專員", cross ? `${L.staff}、${S.staff}（跨專員）` : (L.staff || "—")],
       lead < SCHEMA.leaveNoticeDays && ["提醒", "未滿一週，請再電話告知專員"]], res, "📝");
   });
@@ -867,7 +902,7 @@ $("#returnForm").addEventListener("submit", e => {
   }
   const cls = q.get("class") ? normCls(q.get("class")) : "", school = normSchool(q.get("school")) || (cls ? schoolOf(cls) : "");
   if (cls || school){
-    ["c", "m", "l"].forEach(p => setPicker(p, SCHEMA.schools.includes(school) ? school : "", cls || ""));
+    ["c", "m", "l"].forEach(p => setPicker(p, school, cls));
   }
   $("#demoBanner").hidden = !DEMO;
   showQueue(); flushQueue();
