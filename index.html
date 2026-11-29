@@ -41,7 +41,32 @@ a{color:inherit}
     linear-gradient(#5aa469,#5aa469) 4px 20px/20px 4px no-repeat;
   border:3px solid var(--line); background-color:#7fc4e8;
 }
+/* 自己的 LOGO 圖片：載入失敗時自動換回像素小標誌 */
+.logo-img{height:30px; width:auto; max-width:120px; flex:none; display:block; object-fit:contain}
+.logo-img + .logo{display:none}
+.logo-img.broken{display:none}
+.logo-img.broken + .logo{display:block}
 .tools{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+/* 我的人物：像素框頭像＋提示泡泡 */
+.me{position:relative; flex:none}
+.me-btn{
+  display:block; width:42px; height:42px; padding:0; cursor:pointer; overflow:hidden;
+  background:var(--panel2); border:3px solid var(--line); border-radius:8px; box-shadow:0 3px 0 var(--line);
+}
+.me-btn:focus-visible{outline:3px dashed var(--accent); outline-offset:3px}
+.me-btn img{width:100%; height:100%; object-fit:cover; display:block}
+.me-btn img.broken{display:none}
+.me-btn .me-alt{display:none; width:100%; height:100%}
+.me-btn img.broken + .me-alt{display:block}
+.me-tip{
+  position:absolute; top:calc(100% + 10px); right:0; z-index:40; width:max-content; max-width:min(240px,70vw);
+  background:#fff; color:var(--ink); border:3px solid var(--line); padding:6px 10px; font-size:13px; font-weight:700; line-height:1.45;
+  box-shadow:4px 4px 0 rgba(31,51,38,.25); opacity:0; visibility:hidden; transform:translateY(-4px); transition:opacity .15s, transform .15s;
+}
+.me-tip::before{content:""; position:absolute; top:-9px; right:14px; border:6px solid transparent; border-bottom-color:var(--line); border-top:0}
+.me:hover .me-tip, .me-btn:focus-visible + .me-tip, .me.show .me-tip{opacity:1; visibility:visible; transform:none}
+/* 手機版：頭像換到左邊，提示泡泡改成往右展開，才不會超出螢幕 */
+@media (max-width:640px){ .me-tip{right:auto; left:0} .me-tip::before{right:auto; left:14px} }
 .pxbtn{
   font:inherit; font-weight:800; font-size:15px; color:#1a1a1a; background:var(--accent);
   border:3px solid var(--line); padding:8px 14px; cursor:pointer;
@@ -202,12 +227,29 @@ td .chip{display:inline-block; background:var(--panel2); border:2px solid var(--
 
 <header class="topbar">
   <div class="brand">
+    <!-- 🖼️ LOGO 圖片：放在 assets 資料夾，檔名 logo.png（找不到圖時會自動顯示像素小標誌） -->
+    <img class="logo-img" src="./assets/logo.png" alt="永齡希望小學東華分校 LOGO" onerror="this.classList.add('broken')">
     <div class="logo" aria-hidden="true"></div>
     <div>永齡希望小學東華分校
       <small>課輔行政系統｜入口分流頁</small>
     </div>
   </div>
   <div class="tools">
+    <!-- 🙋 我的人物：放在 assets 資料夾，檔名 me.png（找不到圖時會顯示像素小人）；提示文字在下面 ME_TIP 修改 -->
+    <div class="me" id="me">
+      <button class="me-btn" type="button" aria-describedby="meTip" aria-label="執行秘書">
+        <img src="./assets/me.png" alt="" onerror="this.classList.add('broken')">
+        <svg class="me-alt" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+          <rect width="12" height="12" fill="#bfe1f4"/>
+          <rect x="3" y="1" width="6" height="2" fill="#3a2a1d"/><rect x="3" y="3" width="6" height="4" fill="#f1c27d"/>
+          <rect x="2" y="2" width="1" height="4" fill="#3a2a1d"/><rect x="9" y="2" width="1" height="4" fill="#3a2a1d"/>
+          <rect x="4" y="4" width="1" height="1" fill="#1F3326"/><rect x="7" y="4" width="1" height="1" fill="#1F3326"/>
+          <rect x="5" y="6" width="2" height="1" fill="#c9785a"/>
+          <rect x="2" y="8" width="8" height="4" fill="#2F7D4A"/><rect x="5" y="8" width="2" height="1" fill="#fff"/><rect x="5" y="9" width="2" height="2" fill="#F2C14E"/>
+        </svg>
+      </button>
+      <div class="me-tip" id="meTip" role="tooltip"></div>
+    </div>
     <button class="pxbtn ghost" type="button" data-open="dlgRef">📖 分校快查</button>
   </div>
 </header>
@@ -432,6 +474,13 @@ const $ = s => document.querySelector(s);
 const pad = n => String(n).padStart(2, "0");
 const hhmm = d => pad(d.getHours()) + ":" + pad(d.getMinutes());
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+/* 🙋 我的人物提示文字：滑鼠移過去或點一下頭像時出現，想換句子改這裡就好 */
+const ME_TIP = "我是東華分校執秘 👋<br>有任何問題都歡迎找我！";
+$("#meTip").innerHTML = ME_TIP;
+$("#me .me-btn").addEventListener("click", e => { e.stopPropagation(); $("#me").classList.toggle("show"); });
+document.addEventListener("click", () => $("#me").classList.remove("show"));   // 點其他地方就收起來
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#me").classList.remove("show"); });
 
 /* 戰情室上方的日期、星期、時間（西元年） */
 const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
