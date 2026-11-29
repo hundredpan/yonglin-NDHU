@@ -95,11 +95,6 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--accent); outline
 .seg input:checked + span{background:var(--accent); color:#1a1a1a}
 .seg input:checked + span small{color:#3a3a3a}
 .seg input:focus-visible + span{outline:3px dashed #fff}
-.prow{display:grid; grid-template-columns:5.5em 5.5em 1fr auto; gap:6px; align-items:center; margin-bottom:6px}
-.prow input{padding:8px}
-.prow .sum{font-size:13px}
-.prow .sum.over{color:var(--danger); font-weight:800}
-.prow button{font:inherit; background:var(--panel2); color:var(--ink); border:3px solid var(--line); width:38px; height:38px; cursor:pointer}
 .photo-prev{max-width:100%; display:block; margin-top:8px; border:3px solid var(--line)}
 .status-line{font-size:14px; padding:8px 10px; background:#0f1524; border:3px solid var(--line); margin:10px 0}
 .loan{background:#0f1524; border:3px solid var(--line); padding:10px 12px; margin:8px 0; font-size:15px}
@@ -158,11 +153,6 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--accent); outline
       <label class="check"><input type="checkbox" name="safe" value="學童離校確認"><span><b>學童離校確認</b><br><span class="muted">每位學生都已由家長接回或安全離校</span></span></label>
       <label class="check"><input type="checkbox" name="safe" value="門窗電源關閉"><span><b>門窗電源關閉</b><br><span class="muted">門窗上鎖，電燈、冷氣、電扇都已關閉</span></span></label>
       <label class="check"><input type="checkbox" name="safe" value="教室整潔帶走垃圾"><span><b>教室整潔、帶走垃圾</b><br><span class="muted">桌椅歸位，垃圾已帶走</span></span></label>
-
-      <h3>⭐ 今日發放集點卡點數（選填）</h3>
-      <p class="muted" style="margin-top:0">只記座號、不記姓名。系統會自動加總本學期點數，並提醒不要超過 <b id="capText">320</b> 點。</p>
-      <div id="pointRows"></div>
-      <button class="btn ghost sm" type="button" id="addPoint">＋ 新增一位學生</button>
 
       <h3>📷 教室現況拍照存證（選填）</h3>
       <p class="muted" style="margin-top:0">請拍教室環境就好，避免拍到學生的臉。</p>
@@ -285,7 +275,6 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--accent); outline
       <h2 id="d-title">完成</h2>
       <div class="notice warn" id="d-note"></div>
       <ul id="d-list"></ul>
-      <button class="btn ghost" type="button" id="d-again">再做一筆</button>
     </div>
     <div class="journal-bar">
       <a class="btn blue" href="../journal/">前往填寫今日教學日誌 →</a>
@@ -337,13 +326,13 @@ const schoolOf = n => String(n).normalize("NFKC").trim().replace(/(英數|國數
 const normSchool = s => String(s || "").trim().replace(/(國民小學|國小)$/, "");
 SCHEMA.units = SCHEMA.staff.flatMap(s => s.units.map(u => ({ unit: u, school: schoolOf(u), billing: classifyClass(u), staff: s.name })));
 SCHEMA.schools = [...new Set(SCHEMA.units.map(u => u.school))];
-/* 找負責專員：同校時，再依英數／國數分辨（例如忠孝英數→芷盈、忠孝國數→婉瑄） */
+/* 找主責專員：同校時，再依英數／國數分辨（例如忠孝英數→芷盈、忠孝國數→婉瑄） */
 function staffFor(school, billing){
   const list = SCHEMA.units.filter(u => u.school === school);
   return (list.find(u => u.billing === billing) || list[0] || {}).staff || "";
 }
 
-/* ===== 115-1 學期 36 班：班級 → 負責專員（依 1151 清冊整理，不含任何老師個資） =====
+/* ===== 115-1 學期 36 班：班級 → 主責專員（依 1151 清冊整理，不含任何老師個資） =====
    ※「中城AB」這種寫法會自動拆成中城A、中城B；全形字母（Ｃ）會自動轉半形。 */
 const CLASSES = {
   "芷盈": ["嘉里A", "嘉里B", "鑄強A", "忠孝A", "忠孝B", "忠孝C"],
@@ -548,9 +537,7 @@ function updatePickerInfo(p){
   if (p === "c") refreshToday();
   if (p === "l" || p === "s") updateLeaveNotice();
   if (!v.cls){ box.innerHTML = ""; return; }
-  const b = SCHEMA.billing[v.billing];
-  box.innerHTML = `<span class="chip ${v.billing}">${b.label}・按${b.unit}計薪</span>` +
-    (v.staff ? `<span class="chip">負責專員：${esc(v.staff)}</span>` : "");
+  box.innerHTML = v.staff ? `<span class="chip">主責專員：${esc(v.staff)}</span>` : "";
 }
 function setPicker(p, school, cls){
   cls = normCls(cls || "");
@@ -584,7 +571,6 @@ function done(title, lines, res, icon = "✅"){
                    : res.demo ? "示範模式：這筆只存在這支手機。" : "";
   show("done");
 }
-$("#d-again").addEventListener("click", () => show(lastWorkView));
 
 async function busy(btn, fn){
   const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spin">⏳</span> 送出中…`;
@@ -623,42 +609,13 @@ $("#btnIn").addEventListener("click", e => {
 function alertBox(t){ const n = $("#c-today"); n.textContent = "⚠️ " + t; n.style.borderColor = "var(--danger)"; setTimeout(() => { n.style.borderColor = ""; refreshToday(); }, 2600); }
 
 // 開啟簽退表單
-let pointTotals = {};
-$("#btnOut").addEventListener("click", async () => {
+$("#btnOut").addEventListener("click", () => {
   const c = clockCheck({ set textContent(t){ alertBox(t); } }); if (!c) return;
   $("#outForm").hidden = false; $("#outMsg").textContent = "";
   $("#outForm").scrollIntoView({ behavior: "smooth" });
-  pointTotals = {};
-  const res = await get("points", { cls: c.cls, term: termOf(today()) });
-  if (res && res.ok) pointTotals = res.totals || {};
-  $$(".prow").forEach(updatePointRow);
 });
 $("#outCancel").addEventListener("click", () => { $("#outForm").hidden = true; });
 $$('input[name="safe"]').forEach(x => x.addEventListener("change", () => $("#outMsg").textContent = ""));
-$("#capText").textContent = SCHEMA.pointCap;
-
-// 集點列
-function addPointRow(){
-  const row = document.createElement("div");
-  row.className = "prow";
-  row.innerHTML = `<input class="seat" type="number" min="1" max="60" inputmode="numeric" placeholder="座號">
-    <input class="pts" type="number" min="1" max="${SCHEMA.pointCap}" inputmode="numeric" placeholder="點數">
-    <span class="sum muted">—</span><button type="button" aria-label="刪除這一列">✕</button>`;
-  row.querySelectorAll("input").forEach(i => i.addEventListener("input", () => updatePointRow(row)));
-  row.querySelector("button").addEventListener("click", () => row.remove());
-  $("#pointRows").appendChild(row);
-}
-function updatePointRow(row){
-  const seat = row.querySelector(".seat").value, pts = Number(row.querySelector(".pts").value || 0);
-  const sum = row.querySelector(".sum");
-  if (!seat){ sum.textContent = "—"; sum.className = "sum muted"; return; }
-  const before = Number(pointTotals[seat] || 0), after = before + pts;
-  const over = after > SCHEMA.pointCap;
-  sum.className = "sum" + (over ? " over" : "");
-  sum.textContent = over ? `累計 ${after}，超過 ${SCHEMA.pointCap}！` : `累計 ${before} → ${after}`;
-}
-$("#addPoint").addEventListener("click", addPointRow);
-addPointRow();
 
 // 照片：在手機上先壓縮，節省流量
 let photoData = null;
@@ -680,29 +637,19 @@ $("#outForm").addEventListener("submit", e => {
   const c = clockCheck(msg); if (!c) return;
   const safe = $$('input[name="safe"]');
   if (!safe.every(x => x.checked)){ msg.textContent = "放學安全檢核三項都要勾選，才能簽退喔"; return; }
-  const points = {}, over = [];
-  for (const row of $$(".prow")){
-    const s = row.querySelector(".seat").value.trim(), p = Number(row.querySelector(".pts").value || 0);
-    if (!s && !p) continue;
-    if (!s || p <= 0){ msg.textContent = "集點那邊，每一列都要填座號和點數（不需要的列可以按 ✕ 刪掉）"; return; }
-    points[s] = (points[s] || 0) + p;
-  }
-  Object.entries(points).forEach(([s, p]) => { const t = Number(pointTotals[s] || 0) + p; if (t > SCHEMA.pointCap) over.push(`${s} 號（${t} 點）`); });
-  if (over.length && !confirm(`提醒：${over.join("、")} 會超過 ${SCHEMA.pointCap} 點上限。\n確定還是要送出嗎？`)) return;
 
   busy(e.submitter || $("#outForm button[type=submit]"), async () => {
     const d = today(), t = nowHM();
     const res = await post("clock", { date: d, time: t, type: "簽退", source: "現場", school: c.school, cls: c.cls,
       billing: c.billing, staff: c.staff, teacher: c.me, term: termOf(d),
-      safety: safe.map(x => x.value), points: Object.keys(points).length ? points : null, photo: photoData });
+      safety: safe.map(x => x.value), photo: photoData });
     const r = store.get(todayKey(), {}); store.set(todayKey(), { ...r, "簽退": t }); refreshToday();
     const hadPhoto = !!photoData;
     // 重置表單
-    safe.forEach(x => x.checked = false); $("#pointRows").innerHTML = ""; addPointRow();
+    safe.forEach(x => x.checked = false);
     $("#photo").value = ""; photoData = null; $("#photoPrev").hidden = true; $("#outForm").hidden = true;
-    const ptxt = Object.entries(points).map(([s, p]) => `${s}號 ${p}點`).join("、");
     done("簽退完成，辛苦了！", [["班別", c.cls], ["老師", c.me], ["時間", `${d} ${t}`], ["安全檢核", "三項皆已確認"],
-      ptxt && ["今日集點", ptxt], hadPhoto && ["教室照片", res.queued ? "連線後上傳" : "已存證"]], res, "🌙");
+      hadPhoto && ["教室照片", res.queued ? "連線後上傳" : "已存證"]], res, "🌙");
   });
 });
 
@@ -724,7 +671,7 @@ $("#makeupForm").addEventListener("submit", e => {
     const res = await post("clock", { date: d, time: t, type, source: "補登", school: v.school, cls: v.cls,
       billing: v.billing, staff: v.staff, teacher: me, term: termOf(d), reason: note ? `${reason}：${note}` : reason });
     $("#m-note").value = ""; $("#m-reason").value = ""; $("#m-time").value = "";
-    done("補打卡已送出", [["類型", `${type}（補登）`], ["班別", v.cls], ["時間", `${d} ${t}`], ["原因", reason], ["負責專員", v.staff || "—"]], res, "🧾");
+    done("補打卡已送出", [["類型", `${type}（補登）`], ["班別", v.cls], ["時間", `${d} ${t}`], ["原因", reason], ["主責專員", v.staff || "—"]], res, "🧾");
   });
 });
 
@@ -772,13 +719,13 @@ function updateLeaveNotice(){
   const d = $("#l-date").value;
   if (d){
     const n = diffDays(today(), d);
-    if (n < 0) out.push(["bad", "請假日期已經過了，如果是事後補請假，請直接聯絡負責專員。"]);
+    if (n < 0) out.push(["bad", "請假日期已經過了，如果是事後補請假，請直接聯絡主責專員。"]);
     else if (n < SCHEMA.leaveNoticeDays) out.push(["warn", `距離請假日只剩 ${n} 天，規定是一週前提出。還是可以送出，系統也會通知專員，請記得再打電話跟專員說一聲 🙏`]);
   }
   const L = readPicker("l"), S = readPicker("s");
   if (L.staff && S.staff && L.staff !== S.staff)
     out.push(["", `🔔 這是<b>跨專員代課</b>：請假班由「${esc(L.staff)}」負責，代課老師平常歸「${esc(S.staff)}」。送出後兩位專員都會收到通知。`]);
-  else if (L.staff) out.push(["", `送出後會通知負責專員「${esc(L.staff)}」。`]);
+  else if (L.staff) out.push(["", `送出後會通知主責專員「${esc(L.staff)}」。`]);
   const level = out.some(o => o[0] === "bad") ? "bad" : out.some(o => o[0] === "warn") ? "warn" : "";
   el.className = "notice " + level;
   el.innerHTML = out.map(o => `<div>${o[1]}</div>`).join("");
