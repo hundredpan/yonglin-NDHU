@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>永齡希望小學東華分校｜課輔行政戰情室</title>
+<style>
+:root{
+  --bg:#141b2d; --panel:#1f2a44; --panel2:#27365a; --ink:#f3ecd8; --muted:#a9b4cc;
+  --line:#0b0f1a; --accent:#ffd166; --danger:#ef476f;
+  --s-teach:#4fc3f7; --s-pend:#ffb74d; --s-borrow:#ba68c8; --s-done:#81c784;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  line-height:1.55;
+  background-image:radial-gradient(#1c2645 1px,transparent 1px); background-size:8px 8px;
+}
+a{color:inherit}
+.pxbox{
+  background:var(--panel); border:4px solid var(--line);
+  box-shadow:inset -4px -4px 0 rgba(0,0,0,.35), inset 4px 4px 0 rgba(255,255,255,.07);
+}
+
+/* ===== 頂部常駐功能列 ===== */
+.topbar{
+  position:sticky; top:0; z-index:30;
+  display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+  padding:10px 16px; background:#0f1524; border-bottom:4px solid var(--line);
+}
+.brand{display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.04em}
+.brand small{display:block; font-weight:400; color:var(--muted); font-size:12px; letter-spacing:0}
+.logo{
+  width:28px; height:28px; flex:none;
+  background:
+    linear-gradient(var(--accent),var(--accent)) 8px 4px/12px 4px no-repeat,
+    linear-gradient(var(--accent),var(--accent)) 4px 8px/20px 12px no-repeat,
+    linear-gradient(#5aa469,#5aa469) 4px 20px/20px 4px no-repeat;
+  border:3px solid var(--line); background-color:#2b4257;
+}
+.tools{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+.clock{font-family:ui-monospace,Menlo,Consolas,monospace; color:var(--muted); font-size:14px; min-width:4.5em; text-align:right}
+.pxbtn{
+  font:inherit; font-weight:800; font-size:15px; color:#1a1a1a; background:var(--accent);
+  border:3px solid var(--line); padding:8px 14px; cursor:pointer;
+  box-shadow:0 4px 0 var(--line); transform:translateY(-2px);
+  text-decoration:none; display:inline-flex; align-items:center; gap:6px;
+}
+.pxbtn:hover{filter:brightness(1.08)}
+.pxbtn:active{transform:translateY(2px); box-shadow:0 0 0 var(--line)}
+.pxbtn:focus-visible{outline:3px dashed #fff; outline-offset:3px}
+.pxbtn.danger{background:var(--danger); color:#fff}
+.pxbtn.ghost{background:var(--panel2); color:var(--ink)}
+
+/* ===== 主版面 ===== */
+main{max-width:1200px; margin:0 auto; padding:16px; display:grid; gap:18px}
+.war{display:grid; grid-template-columns:minmax(0,1fr) 290px; gap:16px; align-items:start}
+@media (max-width:920px){ .war{grid-template-columns:1fr} }
+.stage{overflow:hidden}
+.stage-head{
+  display:flex; justify-content:space-between; align-items:center; gap:8px;
+  padding:8px 12px; background:#0f1524; border-bottom:4px solid var(--line); font-weight:800;
+}
+.live{color:var(--danger); font-size:13px; font-weight:700}
+.live::before{content:"● "; animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.canvas-wrap{position:relative; width:100%; aspect-ratio:16/9}
+canvas{display:block; width:100%; height:100%; image-rendering:pixelated; image-rendering:crisp-edges; cursor:pointer}
+.zlabel{
+  position:absolute; transform:translate(-50%,-50%);
+  font-size:clamp(9px,1.35vw,13px); font-weight:800;
+  background:rgba(15,21,36,.86); border:2px solid var(--line); padding:0 6px;
+  white-space:nowrap; pointer-events:none;
+}
+.tip{
+  position:absolute; z-index:5; pointer-events:none; display:none;
+  transform:translate(-50%,calc(-100% - 10px));
+  background:#0f1524; border:3px solid var(--line); padding:4px 8px; font-size:13px; white-space:nowrap;
+}
+.tip b{display:block}
+.stage-foot{padding:6px 12px; font-size:12px; color:var(--muted); border-top:4px solid var(--line); background:#18213a}
+
+.side{display:flex; flex-direction:column; gap:12px}
+.side section{padding:12px 14px}
+h2{font-size:15px; margin:0 0 8px; letter-spacing:.03em}
+.legend{list-style:none; margin:0; padding:0; display:grid; gap:6px}
+.legend li{display:flex; align-items:center; gap:8px; font-size:14px}
+.legend .sw{width:14px; height:14px; border:3px solid var(--line); flex:none}
+.legend .n{margin-left:auto; font-family:ui-monospace,monospace; font-weight:800; font-size:16px}
+.log{list-style:none; margin:0; padding:0; font-size:13px; display:grid; gap:4px; max-height:220px; overflow:auto}
+.log li{border-left:4px solid var(--muted); padding:1px 0 1px 8px; color:#dfe6f5}
+.log time{font-family:ui-monospace,monospace; color:var(--muted); margin-right:4px}
+.scale{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center}
+.scale div{background:var(--panel2); border:3px solid var(--line); padding:6px 2px}
+.scale b{display:block; font-size:20px; font-family:ui-monospace,monospace; color:var(--accent)}
+.scale span{font-size:12px; color:var(--muted)}
+
+/* ===== 兩扇大門 ===== */
+.doors-title{text-align:center; margin:4px 0 0; font-size:18px; letter-spacing:.1em}
+.doors{display:grid; grid-template-columns:1fr 1fr; gap:18px}
+@media (max-width:640px){ .doors{grid-template-columns:1fr} }
+.door{
+  display:flex; gap:16px; align-items:center; padding:16px; text-decoration:none;
+  transition:transform .12s steps(2);
+}
+.door:hover{transform:translateY(-3px)}
+.door:focus-visible{outline:4px dashed var(--accent); outline-offset:4px}
+.frame{
+  flex:none; width:92px; height:132px; background:#3b2a1d; border:4px solid var(--line);
+  padding:6px 6px 0; perspective:500px;
+}
+.leaf{
+  height:100%; position:relative; transform-origin:left center; transition:transform .25s steps(4);
+  border:3px solid var(--line); border-bottom:0;
+  background:repeating-linear-gradient(90deg,#9c6b3f 0 14px,#875a33 14px 16px);
+}
+.door.right .leaf{background:repeating-linear-gradient(90deg,#4f7fb5 0 14px,#3f6a99 14px 16px)}
+.leaf::before{ /* 門牌 */
+  content:attr(data-n); position:absolute; top:12px; left:50%; transform:translateX(-50%);
+  background:var(--accent); color:#1a1a1a; border:3px solid var(--line); font-weight:900; font-size:13px; padding:0 6px; white-space:nowrap;
+}
+.leaf::after{ /* 門把 */
+  content:""; position:absolute; right:8px; top:56%; width:10px; height:10px; background:var(--accent); border:3px solid var(--line);
+}
+.door:hover .leaf, .door:focus-visible .leaf{transform:rotateY(-28deg)}
+.door .txt h3{margin:0 0 4px; font-size:clamp(18px,2.4vw,22px)}
+.door .txt p{margin:0 0 8px; color:var(--muted); font-size:14px}
+.door .go{font-weight:800; color:var(--accent); font-size:14px}
+.door .path{font-family:ui-monospace,monospace; font-size:12px; color:var(--muted)}
+
+footer{max-width:1200px; margin:0 auto; padding:8px 16px 28px; color:var(--muted); font-size:12px; text-align:center}
+
+/* ===== 彈窗 ===== */
+dialog{
+  width:min(680px,calc(100vw - 24px)); max-height:calc(100vh - 40px); padding:0; color:var(--ink);
+  background:var(--panel); border:4px solid var(--line); box-shadow:8px 8px 0 rgba(0,0,0,.5);
+}
+dialog::backdrop{background:rgba(5,8,16,.72)}
+.dlg-head{display:flex; justify-content:space-between; align-items:center; padding:10px 14px; background:#0f1524; border-bottom:4px solid var(--line); position:sticky; top:0; z-index:1}
+.dlg-head h2{margin:0; font-size:17px}
+.dlg-body{padding:14px}
+.xbtn{font:inherit; font-weight:900; background:var(--panel2); color:var(--ink); border:3px solid var(--line); width:36px; height:36px; cursor:pointer}
+.calls{display:grid; gap:10px}
+.call{
+  display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 14px;
+  background:var(--panel2); border:3px solid var(--line); text-decoration:none; box-shadow:0 4px 0 var(--line);
+}
+.call:active{transform:translateY(4px); box-shadow:none}
+.call b{font-size:16px}
+.call small{display:block; color:var(--muted)}
+.call .num{font-family:ui-monospace,monospace; font-size:18px; font-weight:800; color:var(--accent); white-space:nowrap}
+.call.red{background:#5a1e2d}
+.call-row{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.note{font-size:12px; color:var(--muted); margin:10px 0 0}
+
+.tabs{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px}
+.tab{font:inherit; font-weight:800; background:var(--panel2); color:var(--ink); border:3px solid var(--line); padding:6px 12px; cursor:pointer}
+.tab[aria-selected="true"]{background:var(--accent); color:#1a1a1a}
+.pane[hidden]{display:none}
+table{width:100%; border-collapse:collapse; font-size:14px}
+th,td{border:2px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top}
+th{background:#0f1524}
+td .chip{display:inline-block; background:var(--panel2); border:2px solid var(--line); padding:0 6px; margin:2px 4px 2px 0; font-size:13px}
+.info-grid{display:grid; gap:10px}
+.info-card{background:var(--panel2); border:3px solid var(--line); padding:10px 12px}
+.info-card h3{margin:0 0 4px; font-size:15px; color:var(--accent)}
+.rooms{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
+.rooms span{font-family:ui-monospace,monospace; font-weight:800; background:#0f1524; border:2px solid var(--line); padding:2px 10px}
+.search{width:100%; font:inherit; font-size:16px; padding:10px 12px; background:#0f1524; color:var(--ink); border:3px solid var(--line); margin-bottom:10px}
+.rules{list-style:none; margin:0; padding:0; display:grid; gap:8px}
+.rules li{background:var(--panel2); border:3px solid var(--line); padding:8px 12px}
+.rules .tag{display:inline-block; font-size:12px; font-weight:800; background:var(--accent); color:#1a1a1a; padding:0 6px; margin-right:6px}
+.rules mark{background:var(--accent); color:#1a1a1a}
+.empty{color:var(--muted); text-align:center; padding:12px}
+
+@media (prefers-reduced-motion:reduce){ *{animation:none!important; transition:none!important} }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"></div>
+    <div>永齡希望小學東華分校
+      <small>課輔行政系統｜入口分流頁</small>
+    </div>
+  </div>
+  <div class="tools">
+    <span class="clock" id="clock">--:--</span>
+    <button class="pxbtn ghost" type="button" data-open="dlgRef">📖 分校快查</button>
+    <button class="pxbtn danger" type="button" data-open="dlgSOS">🚨 緊急聯絡</button>
+  </div>
+</header>
+
+<main>
+  <div class="war">
+    <section class="pxbox stage" aria-label="東華分校即時戰情室">
+      <div class="stage-head">
+        <span>🏔️ 東華分校即時戰情室</span>
+        <span class="live">LIVE（模擬）</span>
+      </div>
+      <div class="canvas-wrap" id="wrap">
+        <canvas id="scene" width="384" height="216" role="img" aria-label="像素風戰情室：中央山脈下的 B402 辦公室、合作國小教室區、A到I教具倉庫與野餐休憩區，小人代表課輔老師的即時狀態"></canvas>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="stage-foot">點一下小人可查看狀態。目前為模擬資料，之後會改接 checkin 模組的實際打卡紀錄。</div>
+    </section>
+
+    <aside class="side">
+      <section class="pxbox">
+        <h2>即時狀態</h2>
+        <ul class="legend" id="legend"></ul>
+      </section>
+      <section class="pxbox">
+        <h2>動態紀錄</h2>
+        <ul class="log" id="log" aria-live="polite"></ul>
+      </section>
+      <section class="pxbox">
+        <h2>分校規模</h2>
+        <div class="scale" id="scale"></div>
+      </section>
+    </aside>
+  </div>
+
+  <h2 class="doors-title">▼ 選擇要進入的系統 ▼</h2>
+  <nav class="doors" aria-label="系統分流">
+    <a class="pxbox door left" href="./journal/">
+      <div class="frame" aria-hidden="true"><div class="leaf" data-n="門一"></div></div>
+      <div class="txt">
+        <h3>教學日誌與課後紀錄</h3>
+        <p>每日課堂日誌、學生學習紀錄</p>
+        <div class="go">進入 ▶</div>
+        <div class="path">./journal/</div>
+      </div>
+    </a>
+    <a class="pxbox door right" href="./checkin/">
+      <div class="frame" aria-hidden="true"><div class="leaf" data-n="門二"></div></div>
+      <div class="txt">
+        <h3>現場簽到退 ＆ 教具借還</h3>
+        <p>QR Code 打卡、補打卡、A～I 櫃教具借還</p>
+        <div class="go">進入 ▶</div>
+        <div class="path">./checkin/</div>
+      </div>
+    </a>
+  </nav>
+</main>
+
+<footer>
+  國立東華大學 永齡希望小學東華分校 ｜ 本頁不含任何老師個資；薪資與帳號資料僅於執秘電腦本機離線處理。
+</footer>
+
+<!-- ===== 緊急聯絡彈窗 ===== -->
+<dialog id="dlgSOS" aria-labelledby="sosTitle">
+  <div class="dlg-head">
+    <h2 id="sosTitle">🚨 緊急聯絡</h2>
+    <button class="xbtn" type="button" data-close aria-label="關閉">✕</button>
+  </div>
+  <div class="dlg-body">
+    <div class="calls" id="calls"></div>
+    <p class="note">在手機上點一下即可撥號；電腦上會依系統設定開啟通話程式。</p>
+  </div>
+</dialog>
+
+<!-- ===== 分校快查彈窗 ===== -->
+<dialog id="dlgRef" aria-labelledby="refTitle">
+  <div class="dlg-head">
+    <h2 id="refTitle">📖 分校快查</h2>
+    <button class="xbtn" type="button" data-close aria-label="關閉">✕</button>
+  </div>
+  <div class="dlg-body">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-pane="pStaff">專員責任學校</button>
+      <button class="tab" role="tab" aria-selected="false" data-pane="pMeet">會議與教室</button>
+      <button class="tab" role="tab" aria-selected="false" data-pane="pRule">新任老師規範快搜</button>
+    </div>
+    <div class="pane" id="pStaff" role="tabpanel">
+      <table>
+        <thead><tr><th style="width:5em">專員</th><th>責任學校／班別</th></tr></thead>
+        <tbody id="staffBody"></tbody>
+      </table>
+      <p class="note" id="staffNote"></p>
+    </div>
+    <div class="pane" id="pMeet" role="tabpanel" hidden>
+      <div class="info-grid" id="meetGrid"></div>
+    </div>
+    <div class="pane" id="pRule" role="tabpanel" hidden>
+      <input class="search" id="ruleSearch" type="search" placeholder="輸入關鍵字，例如：請假、集點、檢測、逾期" aria-label="搜尋規範">
+      <ul class="rules" id="ruleList"></ul>
+    </div>
+  </div>
+</dialog>
+
+<script>
+/* =====================================================================
+   【全系統共用資料結構 SCHEMA】
+   之後的 checkin、payroll 等模組請沿用同一份內容，修改時各檔一起更新。
+   ※ 此處只放公開的行政規則，不可放入老師身分證字號、帳號等個資。
+   ===================================================================== */
+const SCHEMA = {
+  version: "2026-11-29",
+  org: {
+    name: "永齡希望小學東華分校",
+    host: "國立東華大學",
+    office: "B402",
+    scale: { schools: 17, classes: 36, cases: 213, teachers: "約 67～80" }
+  },
+
+  /* 6 位專員責任學校（unit = 名冊上的班別／學校名稱） */
+  staff: [
+    { id: "zhiying",  name: "芷盈", units: ["忠孝英數", "鑄強", "嘉里"] },
+    { id: "zhiqi",    name: "誌棋", units: ["吉安", "南華", "太昌英數"] },
+    { id: "yuqin",    name: "妤芩", units: ["溪口", "光華"] },
+    { id: "wanxuan",  name: "婉瑄", units: ["忠孝國數", "太昌國數", "化仁"] },
+    { id: "fanyi",    name: "汎儀", units: ["光華國數", "豐裡國數", "中正", "佳民"] },
+    { id: "xiuzhen",  name: "秀貞", units: ["中城", "樂合", "源城", "卓楓", "富里"] }
+  ],
+
+  /* 計薪規則 */
+  billing: {
+    hour:   { label: "英數班",           unit: "時", rate: 405 },
+    period: { label: "國數班（國語文）", unit: "節", rate: 405 },
+    meeting:{ label: "導師會議／團隊月會", rate: "基本工資時薪", payout: "期末統一核發" },
+    halfPeriod: { monthly: "每月發放整數堂，0.5 堂餘數留抵至下月合併", termEnd: "學期末剩餘 0.5 堂無條件進位為 1 堂" },
+    substitute: "請假代課核准後，鐘點費與油資轉計給代課老師"
+  },
+
+  /* 教具借還規則 */
+  loans: {
+    slots: ["A","B","C","D","E","F","G","H","I"],
+    types: {
+      teachingAid:   { label: "教具",     days: 60  },
+      boardGame:     { label: "桌遊",     days: 30  },
+      teacherManual: { label: "教師手冊", days: 180 }
+    },
+    overdueFeePerDay: 5
+  },
+
+  meeting: { when: "每週二中午", teamRooms: ["A429", "C405", "A437", "B412", "C403"] },
+
+  emergency: [
+    { label: "東華校安專線", tel: "03-8906995" },
+    { label: "東華校安專線（手機）", tel: "0937-295995" },
+    { label: "報案", tel: "110", red: true },
+    { label: "消防／救護", tel: "119", red: true }
+  ],
+
+  rules: [
+    { tag: "檢測", q: "月檢測幾分及格？", a: "月檢測 80 分及格。" },
+    { tag: "集點", q: "學生集點有上限嗎？", a: "集點上限 320 點。" },
+    { tag: "請假", q: "老師請假要多早提出？", a: "請假需於一週前提出，代課核准後鐘點費與油資會轉計給代課老師。" },
+    { tag: "會議", q: "團隊會議什麼時候？", a: "每週二中午，團隊教室：A429、C405、A437、B412、C403。" },
+    { tag: "教具", q: "教具、桌遊、教師手冊可以借多久？", a: "教具 60 天、桌遊 30 天、教師手冊 180 天；逾期每日 5 元。" },
+    { tag: "教具", q: "教具倉庫在哪些櫃位？", a: "倉庫分 A～I 共 9 個櫃位，借還請至「門二」掃碼登記。" },
+    { tag: "薪資", q: "鐘點費怎麼算？", a: "英數班（例如鑄強A、嘉里B，或只寫校名）按時數 405 元／時；國數班（名稱後接年級，例如忠孝三甲）按節數 405 元／節。導師會議與團隊月會按基本工資時薪，期末統一核發。" },
+    { tag: "薪資", q: "為什麼這個月少了半堂？", a: "每月只發整數堂，0.5 堂會留到下個月合併；學期末剩下的 0.5 堂會無條件進位為 1 堂。" }
+  ]
+};
+
+/* =====================================================================
+   班別判斷規則：由班級名稱判斷是英數班還是國數班
+   - 國數班：名稱後面接年級，例如「忠孝三甲」「太昌二甲」→ 按「節」計薪
+             （名稱寫「忠孝國數」這類的，也算國數班）
+   - 英數班：學校名＋英文字母，例如「鑄強A」「嘉里B」，
+             或只寫學校名稱，例如「吉安」→ 按「時」計薪
+   ===================================================================== */
+const GRADE_RE = /[一二三四五六][甲乙丙丁戊己庚辛壬癸]$/;
+function classifyClass(name){
+  const n = String(name).normalize("NFKC").trim();
+  return (GRADE_RE.test(n) || /國數$/.test(n)) ? "period" : "hour";
+}
+SCHEMA.classifyClass = classifyClass;
+
+/* 由班別名稱推出學校名（去掉英數／國數、年級班別、英文字母）、班別類型與對應專員 */
+const schoolOf = n => String(n).normalize("NFKC").trim().replace(/(英數|國數)$/, "").replace(GRADE_RE, "").replace(/[A-Za-z]+$/, "");
+SCHEMA.schoolOf = schoolOf;
+SCHEMA.units = SCHEMA.staff.flatMap(s =>
+  s.units.map(u => ({ unit: u, school: schoolOf(u), billing: classifyClass(u), staffId: s.id, staff: s.name }))
+);
+SCHEMA.schools = [...new Set(SCHEMA.units.map(u => u.school))];
+function staffFor(school, billing){
+  const list = SCHEMA.units.filter(u => u.school === school);
+  return (list.find(u => u.billing === billing) || list[0] || {}).staff || "";
+}
+SCHEMA.staffFor = staffFor;
+
+/* ===== 115-1 學期 36 班：班級 → 負責專員（依 1151 清冊整理，不含任何老師個資） =====
+   ※「中城AB」這種寫法會自動拆成中城A、中城B；全形字母（Ｃ）會自動轉半形。 */
+const CLASSES = {
+  "芷盈": ["嘉里A", "嘉里B", "鑄強A", "忠孝A", "忠孝B", "忠孝C"],
+  "婉瑄": ["忠孝三甲", "化仁二甲", "化仁三甲", "化仁五甲", "太昌三甲", "太昌三乙"],
+  "誌棋": ["南華A", "南華B", "吉安A", "太昌A"],
+  "妤芩": ["光華A", "光華B", "光華C", "溪口A"],
+  "汎儀": ["中正A", "中正B", "豐裡二甲", "光華二甲", "光華三甲", "佳民二甲"],
+  "秀貞": ["中城A", "中城B", "卓楓A", "樂合A", "源城A", "源城B", "源城C", "富里二甲", "富里三甲", "源城二甲"]
+};
+const normCls = s => String(s ?? "").normalize("NFKC").trim();
+/* 把清冊上的「化仁二甲/光華Ｃ」「中城AB」拆成一個一個班 */
+function splitClasses(s){
+  return normCls(s).split(/[\/、,，]/).map(x => x.trim()).filter(Boolean).flatMap(x => {
+    const m = x.match(/^(.*?)([A-Z]{2,})$/);
+    return m ? [...m[2]].map(L => m[1] + L) : [x];
+  });
+}
+SCHEMA.classes = Object.entries(CLASSES).flatMap(([staff, list]) => list.map(c => ({ cls: c, school: schoolOf(c), billing: classifyClass(c), staff })));
+const CLASS_STAFF = new Map(SCHEMA.classes.map(c => [c.cls, c.staff]));
+const staffOfClass = (cls, school) => { const c = normCls(cls); return CLASS_STAFF.get(c) || staffFor(school || schoolOf(c), classifyClass(c)); };
+SCHEMA.staffOfClass = staffOfClass; SCHEMA.splitClasses = splitClasses;
+
+/* ===================== 介面：時鐘、彈窗、快查 ===================== */
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2, "0");
+const hhmm = d => pad(d.getHours()) + ":" + pad(d.getMinutes());
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+function tick(){ $("#clock").textContent = hhmm(new Date()); }
+tick(); setInterval(tick, 10000);
+
+document.querySelectorAll("[data-open]").forEach(b =>
+  b.addEventListener("click", () => document.getElementById(b.dataset.open).showModal()));
+document.querySelectorAll("dialog").forEach(d => {
+  d.querySelectorAll("[data-close]").forEach(x => x.addEventListener("click", () => d.close()));
+  d.addEventListener("click", e => { if (e.target === d) d.close(); });   // 點背景關閉
+});
+
+// 緊急聯絡
+$("#calls").innerHTML = (() => {
+  const main = SCHEMA.emergency.filter(e => !e.red), red = SCHEMA.emergency.filter(e => e.red);
+  const item = e => `<a class="call${e.red ? " red" : ""}" href="tel:${e.tel.replace(/\D/g, "")}">
+      <span><b>${esc(e.label)}</b><small>點擊撥打</small></span><span class="num">📞 ${esc(e.tel)}</span></a>`;
+  return main.map(item).join("") + `<div class="call-row">${red.map(item).join("")}</div>`;
+})();
+
+// 專員責任學校
+$("#staffBody").innerHTML = SCHEMA.staff.map(s => {
+  const list = SCHEMA.classes.filter(c => c.staff === s.name);
+  return `<tr><th>${esc(s.name)}</th><td>${s.units.map(u => `<span class="chip">${esc(u)}</span>`).join("")}
+    <div style="margin-top:4px;font-size:13px;color:var(--muted)">${list.map(c => esc(c.cls)).join("、")}（${list.length} 班）</div></td></tr>`;
+}).join("");
+$("#staffNote").textContent =
+  `共 ${SCHEMA.staff.length} 位專員、${SCHEMA.schools.length} 所學校、${SCHEMA.classes.length} 個班級（115-1 學期）。`;
+
+// 會議與教室
+$("#meetGrid").innerHTML = `
+  <div class="info-card"><h3>📅 團隊會議</h3>${esc(SCHEMA.meeting.when)}</div>
+  <div class="info-card"><h3>🏫 團隊教室</h3><div class="rooms">${SCHEMA.meeting.teamRooms.map(r => `<span>${r}</span>`).join("")}</div></div>
+  <div class="info-card"><h3>🏢 分校辦公室</h3><div class="rooms"><span>${SCHEMA.org.office}</span></div></div>`;
+
+// 規範快搜
+function renderRules(q){
+  q = q.trim();
+  const hit = SCHEMA.rules.filter(r => !q || (r.tag + r.q + r.a).includes(q));
+  const hl = t => q ? esc(t).split(esc(q)).join(`<mark>${esc(q)}</mark>`) : esc(t);
+  $("#ruleList").innerHTML = hit.length
+    ? hit.map(r => `<li><span class="tag">${esc(r.tag)}</span><b>${hl(r.q)}</b><div>${hl(r.a)}</div></li>`).join("")
+    : `<li class="empty">找不到「${esc(q)}」相關規範，請洽負責專員。</li>`;
+}
+$("#ruleSearch").addEventListener("input", e => renderRules(e.target.value));
+renderRules("");
+
+// 分頁切換
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach(x => x.setAttribute("aria-selected", x === t));
+  document.querySelectorAll(".pane").forEach(p => p.hidden = p.id !== t.dataset.pane);
+}));
+
+// 分校規模
+$("#scale").innerHTML = [
+  [SCHEMA.org.scale.schools, "合作國小"], [SCHEMA.org.scale.classes, "課輔班級"], [SCHEMA.org.scale.cases, "個案"]
+].map(([n, l]) => `<div><b>${n}</b><span>${l}</span></div>`).join("");
+
+/* ===================== 像素戰情室（Canvas） ===================== */
+const W = 384, H = 216;
+const cv = $("#scene"), ctx = cv.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+
+const STATUS = {
+  teach:  { label: "上課中",     color: "#4fc3f7", zone: "class"  },
+  pend:   { label: "待補件",     color: "#ffb74d", zone: "office" },
+  borrow: { label: "借教具中",   color: "#ba68c8", zone: "store"  },
+  done:   { label: "已完成簽退", color: "#81c784", zone: "picnic" }
+};
+// 各區域「小人可以站的範圍」
+const ZONES = {
+  office: { x0: 20,  x1: 106, y0: 153, y1: 162 },
+  class:  { x0: 138, x1: 258, y0: 151, y1: 162 },
+  store:  { x0: 278, x1: 366, y0: 159, y1: 163 },
+  picnic: { x0: 160, x1: 252, y0: 184, y1: 206 }
+};
+
+const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+/* ---- 背景：只畫一次，存成離屏畫布 ---- */
+const bg = document.createElement("canvas"); bg.width = W; bg.height = H;
+(function drawBackground(){
+  const g = bg.getContext("2d");
+  const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+
+  // 天空色帶＋交錯點陣過渡
+  const sky = ["#1b2a4a", "#22395f", "#2c5079", "#3f6f9c", "#6a9cc4", "#9cc3dc"];
+  sky.forEach((c, i) => r(0, i * 14, W, 14, c));
+  for (let i = 1; i < sky.length; i++)
+    for (let x = 0; x < W; x += 2) r(x + (i % 2), i * 14 - 1, 1, 1, sky[i - 1]);
+  // 星星
+  [[20,6],[70,12],[130,4],[210,9],[300,5],[350,14],[250,18]].forEach(([x,y]) => r(x, y, 1, 1, "#e8eef2"));
+
+  // 中央山脈：遠山（含雪線）
+  for (let x = 0; x < W; x++){
+    const top = Math.round(44 + 13*Math.sin(x*0.028) + 8*Math.sin(x*0.071+1.3) + 3*Math.sin(x*0.21));
+    r(x, top, 1, 96 - top, "#41607a");
+    if (top < 36) r(x, top, 1, Math.min(4, 36 - top + 1), "#e8eef2");
+    else r(x, top, 1, 1, "#5b7d97");
+  }
+  // 近山
+  for (let x = 0; x < W; x++){
+    const top = Math.round(66 + 9*Math.sin(x*0.043+2) + 5*Math.sin(x*0.12+0.4));
+    r(x, top, 1, 96 - top, "#2c4a3c");
+    r(x, top, 1, 1, "#3b6150");
+  }
+
+  // 地面（草地棋盤紋）
+  r(0, 92, W, H - 92, "#3f7d3a");
+  for (let y = 92; y < H; y += 2) for (let x = (y/2) % 2 ? 0 : 2; x < W; x += 4) r(x, y, 1, 1, "#4a8a43");
+  r(0, 92, W, 2, "#2f6a2e");
+
+  // 步道
+  r(0, 165, W, 7, "#b08a5a"); r(0, 165, W, 1, "#c9a374"); r(0, 171, W, 1, "#8d6b43");
+  r(202, 172, 8, 10, "#b08a5a");
+
+  // 建築物共用：屋頂＋牆
+  function building(x, y, w, h, wall, roof){
+    for (let i = 0; i < 8; i++){
+      const rw = w + 8 - (7 - i) * 2;
+      r(x - 4 + (w + 8 - rw) / 2, y + i, rw, 1, i === 0 ? "#0b0f1a" : roof);
+    }
+    r(x - 4, y + 7, w + 8, 1, "#0b0f1a");
+    r(x, y + 8, w, h - 8, wall);
+    r(x, y + h - 2, w, 2, "rgba(0,0,0,.25)");
+    r(x - 1, y + 8, 1, h - 8, "#0b0f1a"); r(x + w, y + 8, 1, h - 8, "#0b0f1a");
+  }
+  const win = (x, y, c = "#9fd3f0") => { r(x, y, 8, 7, "#0b0f1a"); r(x + 1, y + 1, 6, 5, c); r(x + 4, y + 1, 1, 5, "#0b0f1a"); };
+  const door = (x, y, c = "#6b4a2f") => { r(x, y, 8, 12, "#0b0f1a"); r(x + 1, y + 1, 6, 11, c); r(x + 5, y + 6, 1, 1, "#ffd166"); };
+
+  // B402 辦公室
+  building(14, 104, 96, 48, "#d9c7a3", "#8c3b3b");
+  win(22, 118); win(36, 118); win(76, 118); win(90, 118);
+  door(57, 140);
+  r(52, 114, 18, 7, "#0b0f1a"); r(53, 115, 16, 5, "#ffd166"); // 門牌底色
+
+  // 合作國小教室區（3 間）
+  [134, 175, 216].forEach((x, i) => {
+    building(x, 106, 38, 44, "#e6d9b8", ["#3b5f8c", "#3b7a5f", "#8c6b3b"][i]);
+    r(x + 5, 118, 28, 10, "#0b0f1a"); r(x + 6, 119, 26, 8, "#2f6b4a");   // 黑板窗
+    r(x + 9, 121, 6, 1, "#e8eef2"); r(x + 9, 123, 10, 1, "#e8eef2");
+    door(x + 15, 138);
+  });
+  // 旗桿
+  r(130, 96, 1, 56, "#cfd6de"); r(131, 96, 8, 5, "#ef476f");
+
+  // A～I 教具倉庫
+  building(272, 100, 100, 58, "#9aa3ad", "#5a5f66");
+  r(276, 110, 92, 46, "#4b3a2a");
+  const FONT = { A:"010101111101101", B:"110101110101110", C:"011100100100011", D:"110101101101110",
+                 E:"111100110100111", F:"111100110100100", G:"011100101101011", H:"101101111101101", I:"111010010010111" };
+  const boxC = ["#c0392b", "#d68a2e", "#3e7cb1", "#5aa469", "#8e5aa4", "#d1b43c", "#4aa3a3", "#b5577a", "#7a8c3e"];
+  "ABCDEFGHI".split("").forEach((L, i) => {
+    const cx = 278 + (i % 3) * 30, cy = 112 + Math.floor(i / 3) * 14;
+    r(cx, cy, 28, 13, "#6b4f36"); r(cx, cy + 12, 28, 1, "#2a1e14");
+    r(cx + 8, cy + 4, 7, 8, boxC[i]); r(cx + 16, cy + 6, 9, 6, boxC[(i + 4) % 9]);
+    r(cx + 8, cy + 4, 7, 1, "rgba(255,255,255,.35)");
+    FONT[L].split("").forEach((b, k) => { if (b === "1") r(cx + 2 + (k % 3), cy + 3 + Math.floor(k / 3), 1, 1, "#ffd166"); });
+  });
+
+  // 野餐休憩區
+  r(150, 176, 112, 34, "#4f9447");
+  for (let y = 176; y < 210; y += 3) for (let x = 151 + (y % 2); x < 262; x += 5) r(x, y, 1, 1, "#5da653");
+  const tree = (x, y) => {
+    r(x + 4, y + 10, 3, 8, "#5a3b22");
+    r(x + 1, y + 2, 9, 9, "#2f6b2a"); r(x, y + 4, 11, 5, "#2f6b2a"); r(x + 3, y, 5, 3, "#2f6b2a");
+    r(x + 2, y + 3, 3, 2, "#3f8a38");
+  };
+  tree(152, 178); tree(248, 180);
+  // 野餐桌＋陽傘
+  r(196, 190, 22, 3, "#8d5a2b"); r(198, 193, 2, 6, "#6b4423"); r(214, 193, 2, 6, "#6b4423");
+  r(194, 197, 26, 2, "#8d5a2b");
+  r(206, 178, 1, 12, "#cfd6de");
+  for (let i = 0; i < 4; i++) r(199 - i * 2 + 2, 178 + i, 16 + i * 4 - 4, 1, i % 2 ? "#ffd166" : "#ef476f");
+})();
+
+/* ---- 區域標籤（HTML 疊在畫布上，中文才清楚） ---- */
+const wrap = $("#wrap");
+[
+  ["中央山脈", 300, 24], ["B402 辦公室", 62, 98], ["合作國小教室區", 196, 99],
+  ["A～I 教具倉庫", 322, 94], ["野餐休憩區", 206, 212]
+].forEach(([t, x, y]) => {
+  const el = document.createElement("div");
+  el.className = "zlabel"; el.textContent = t;
+  el.style.left = (x / W * 100) + "%"; el.style.top = (y / H * 100) + "%";
+  wrap.appendChild(el);
+});
+
+/* ---- 模擬課輔老師 ---- */
+const HAIR = ["#2b1d14", "#4a3020", "#1a1a1a", "#6b4a2f", "#3a2a3a"];
+const keys = Object.keys(STATUS);
+const sprites = Array.from({ length: 24 }, (_, i) => {
+  const u = SCHEMA.classes[(i * 7) % SCHEMA.classes.length];
+  const st = keys[Math.floor(Math.random() * keys.length)];
+  const s = { id: i + 1, name: `#${pad(i + 1)} ${u.cls}`, staff: u.staff, status: st,
+              hair: HAIR[i % HAIR.length], x: 0, y: 0, tx: 0, ty: 0, idle: 0, step: 0,
+              since: new Date(), next: performance.now() + rnd(3000, 15000) };
+  placeIn(s, true);
+  return s;
+});
+
+function placeIn(s, jump){
+  const z = ZONES[STATUS[s.status].zone];
+  s.tx = rnd(z.x0, z.x1); s.ty = rnd(z.y0, z.y1);
+  if (jump){ s.x = s.tx; s.y = s.ty; }
+}
+
+const FLOW = { teach: ["done", "done", "pend"], pend: ["done", "teach"], done: ["borrow", "teach", "teach"], borrow: ["teach", "done"] };
+const ACT = { teach: "到班上課", pend: "回辦公室補件", borrow: "到倉庫借教具", done: "完成簽退" };
+
+function changeStatus(s){
+  const opts = FLOW[s.status];
+  s.status = opts[Math.floor(Math.random() * opts.length)];
+  s.since = new Date();
+  placeIn(s, false);
+  addLog(s);
+}
+
+const logEl = $("#log");
+function addLog(s){
+  const li = document.createElement("li");
+  li.style.borderLeftColor = STATUS[s.status].color;
+  li.innerHTML = `<time>${hhmm(new Date())}</time>${esc(s.name)} ${ACT[s.status]}`;
+  logEl.prepend(li);
+  while (logEl.children.length > 12) logEl.lastChild.remove();
+}
+
+function renderLegend(){
+  const cnt = {}; keys.forEach(k => cnt[k] = 0); sprites.forEach(s => cnt[s.status]++);
+  $("#legend").innerHTML = keys.map(k =>
+    `<li><span class="sw" style="background:${STATUS[k].color}"></span>${STATUS[k].label}<span class="n">${cnt[k]}</span></li>`).join("");
+}
+
+/* ---- 繪製小人 ---- */
+let selected = null;
+function drawSprite(s, t){
+  const x = Math.round(s.x), y = Math.round(s.y), col = STATUS[s.status].color;
+  R(x - 2, y, 5, 1, "rgba(0,0,0,.28)");                // 影子
+  const moving = Math.hypot(s.tx - s.x, s.ty - s.y) > 0.6;
+  const ph = moving ? Math.floor(t / 160) % 2 : 0;
+  R(x - 1, y - 2, 1, 2 - ph, "#2d2d3a"); R(x + 1, y - 2, 1, 1 + ph, "#2d2d3a"); // 腳
+  R(x - 2, y - 5, 5, 3, col);                           // 身體
+  R(x - 2, y - 5, 5, 1, "rgba(255,255,255,.3)");
+  R(x - 1, y - 8, 3, 3, "#f1c27d");                     // 頭
+  R(x - 1, y - 9, 3, 1, s.hair); R(x - 1, y - 8, 1, 1, s.hair);
+  // 頭上狀態圖示
+  const blink = s.status === "pend" && Math.floor(t / 400) % 2;
+  if (!blink){
+    R(x - 2, y - 14, 5, 4, "#0b0f1a"); R(x - 1, y - 13, 3, 2, col);
+    if (s.status === "pend") R(x, y - 13, 1, 1, "#0b0f1a");
+  }
+  if (s === selected){ R(x - 4, y + 2, 9, 1, "#ffd166"); R(x - 4, y - 16, 9, 1, "#ffd166"); }
+}
+
+/* ---- 飄過的雲 ---- */
+const clouds = [{ x: 40, y: 18, v: 0.004 }, { x: 230, y: 30, v: 0.0065 }];
+function drawCloud(c){
+  const x = Math.round(c.x), y = c.y;
+  R(x, y, 22, 4, "#dfe9f2"); R(x + 4, y - 3, 12, 3, "#dfe9f2"); R(x + 2, y + 4, 18, 1, "#b9cbdb");
+}
+
+/* ---- 主迴圈 ---- */
+let last = performance.now();
+function frame(t){
+  const dt = Math.min(60, t - last); last = t;
+  let changed = false;
+  for (const s of sprites){
+    if (t > s.next){ changeStatus(s); s.next = t + rnd(6000, 18000); changed = true; }
+    const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy);
+    if (d > 0.6){ const v = Math.min(d, 0.022 * dt); s.x += dx / d * v; s.y += dy / d * v; }
+    else if ((s.idle -= dt) < 0){                      // 原地閒晃
+      const z = ZONES[STATUS[s.status].zone];
+      s.tx = Math.max(z.x0, Math.min(z.x1, s.x + rnd(-14, 14)));
+      s.ty = Math.max(z.y0, Math.min(z.y1, s.y + rnd(-4, 4)));
+      s.idle = rnd(1500, 5000);
+    }
+  }
+  if (changed){ renderLegend(); if (selected) showTip(selected); }
+
+  ctx.drawImage(bg, 0, 0);
+  clouds.forEach(c => { c.x += c.v * dt; if (c.x > W) c.x = -26; drawCloud(c); });
+  [...sprites].sort((a, b) => a.y - b.y).forEach(s => drawSprite(s, t));
+  if (selected) moveTip(selected);
+  requestAnimationFrame(frame);
+}
+
+/* ---- 點擊查看小人 ---- */
+const tip = $("#tip");
+function toCanvas(e){
+  const b = cv.getBoundingClientRect();
+  return { x: (e.clientX - b.left) / b.width * W, y: (e.clientY - b.top) / b.height * H };
+}
+function showTip(s){
+  const st = STATUS[s.status];
+  tip.innerHTML = `<b>${esc(s.name)}</b>狀態：<span style="color:${st.color}">${st.label}</span><br>負責專員：${esc(s.staff)}<br>更新：${hhmm(s.since)}`;
+  tip.style.display = "block"; moveTip(s);
+}
+function moveTip(s){
+  tip.style.left = (s.x / W * 100) + "%";
+  tip.style.top = ((s.y - 15) / H * 100) + "%";
+}
+cv.addEventListener("click", e => {
+  const p = toCanvas(e);
+  let best = null, bd = 9;
+  for (const s of sprites){
+    const d = Math.hypot(p.x - s.x, p.y - (s.y - 6));
+    if (d < bd){ bd = d; best = s; }
+  }
+  selected = best;
+  if (best) showTip(best); else tip.style.display = "none";
+});
+
+renderLegend();
+sprites.slice(0, 5).forEach(addLog);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
