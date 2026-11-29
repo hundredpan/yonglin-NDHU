@@ -643,9 +643,15 @@ function drawCloud(c){
 }
 
 /* ---- 主迴圈 ---- */
-let last = performance.now();
+/* 省電設定：每秒只畫 15 次（像素風本來就一格一格動，看起來沒差）；
+   戰情室滑出畫面、或切到別的分頁時，動畫完全暫停 */
+const FRAME_MS = 1000 / 15;
+let last = performance.now(), running = false;
 function frame(t){
-  const dt = Math.min(60, t - last); last = t;
+  if (!running) return;
+  requestAnimationFrame(frame);
+  if (t - last < FRAME_MS - 2) return;          // 還沒到下一格，先不畫
+  const dt = Math.min(150, t - last); last = t;
   let changed = false;
   for (const s of sprites){
     if (t > s.next){ changeStatus(s); s.next = t + rnd(6000, 18000); changed = true; }
@@ -664,7 +670,6 @@ function frame(t){
   clouds.forEach(c => { c.x += c.v * dt; if (c.x > W) c.x = -26; drawCloud(c); });
   [...sprites].sort((a, b) => a.y - b.y).forEach(s => drawSprite(s, t));
   if (selected) moveTip(selected);
-  requestAnimationFrame(frame);
 }
 
 /* ---- 點擊查看小人 ---- */
@@ -694,7 +699,12 @@ cv.addEventListener("click", e => {
 });
 
 renderLegend();
-requestAnimationFrame(frame);
+function startScene(){ if (running) return; running = true; last = performance.now(); requestAnimationFrame(frame); }
+function stopScene(){ running = false; }
+if ("IntersectionObserver" in window){
+  new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? startScene() : stopScene())).observe(cv);
+} else startScene();
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopScene(); });
 </script>
 </body>
 </html>
