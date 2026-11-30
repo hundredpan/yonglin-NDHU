@@ -265,7 +265,7 @@ main{ padding-top:22px }
   box-shadow: inset 0 0 0 2px #e8735a, inset 0 -4px 0 #a8372a; text-shadow:2px 2px 0 #8a2c20 }
 .datebar .date{ font-size:18px }
 .datebar .now{ font-family:ui-monospace,Menlo,Consolas,monospace; font-weight:800; font-size:22px; color:var(--cocoa); background:#fff7ea; padding:0 10px; border:2px solid var(--cocoa); text-shadow:none }
-.canvas-wrap{ border:4px solid var(--cocoa); box-shadow:0 0 0 3px #fffdf6 }
+.canvas-wrap{ border:4px solid var(--cocoa); box-shadow:0 0 0 3px #fffdf6; overflow:hidden }   /* 飛機布條飛出畫面時會被裁掉，不會跑到框外 */
 .stage-foot{ margin-top:10px; border:3px solid var(--cocoa); background:var(--panel2); color:var(--muted); font-size:13px }
 .zlabel{ font-weight:800 !important; background:#fff7ea !important; color:var(--brick) !important; border:2px solid var(--cocoa) !important; border-radius:10px !important; box-shadow: 2px 2px 0 var(--cocoa) !important; }
 .sky-banner{ font-weight:800; background:#fffaf0; color:var(--orange); border:2px solid var(--cocoa); border-left:6px solid var(--brick); }
@@ -1085,7 +1085,8 @@ function changeStatus(s){
   s.status = opts[Math.floor(Math.random() * opts.length)];
   s.since = new Date();
   placeIn(s, false);
-  if (s.rider && Math.abs(s.tx - s.x) > 20){          // 機車族：先騎上步道 → 沿步道騎 → 再騎到目的地
+  if (s.rider && Math.abs(s.tx - s.x) > 20 && onRoad() < MAX_ON_ROAD){   // 機車族：先騎上步道 → 沿步道騎 → 再騎到目的地（路上滿 3 台就用走的）
+    s.model = randModel();
     s.route = [[s.tx, ROAD_Y], [s.tx, s.ty]];
     s.tx = s.x; s.ty = ROAD_Y; s.ride = true;
   }
@@ -1115,7 +1116,8 @@ const SCOOTERS = [
   { name: "復古偉士牌", helmet: "#fff7ea", visor: "#9ff5cf" },
   { name: "城市電動車", helmet: "#4f8fd0", visor: "#2d2d3a" },
   { name: "小狼打檔車", helmet: "#d24a36", visor: "#2d2d3a" },
-  { name: "外送小綿羊", helmet: "#f2c14e", visor: "#2d2d3a" }
+  { name: "外送小綿羊", helmet: "#f2c14e", visor: "#2d2d3a" },
+  { name: "粉紅花籃車", helmet: "#ef8fa8", visor: "#9ff5cf" }
 ];
 SCOOTERS.forEach((m, k) => {
   const c = document.createElement("canvas"); c.width = 30; c.height = 18;
@@ -1140,6 +1142,12 @@ SCOOTERS.forEach((m, k) => {
     p(15, 1, 4, 1, "#cfd6de"); p(18, 3, 5, 4, "#c9915a"); p(18, 3, 5, 1, "#a8743f"); p(19, 5, 1, 1, "#a8743f"); p(21, 5, 1, 1, "#a8743f");
     p(21, 1, 2, 2, "#fff3b0");
     wheel(4, 12, 4); wheel(19, 12, 4);
+  } else if (k === 4){   // 粉紅花籃車：粉紅圓車身、奶油座墊、前面花籃
+    p(1, 5, 12, 5, "#f7a8b8"); p(2, 4, 9, 1, "#f7a8b8"); p(1, 5, 12, 1, "#ffd3dc"); p(1, 9, 12, 1, "#d98096");
+    p(3, 3, 8, 2, "#f3e3c3"); p(3, 3, 8, 1, "#fff7ea");
+    p(12, 9, 5, 2, "#d98096"); p(16, 2, 3, 9, "#f7a8b8"); p(16, 2, 1, 9, "#ffd3dc"); p(15, 1, 5, 1, "#cfd6de"); p(14, 0, 1, 2, "#cfd6de");
+    p(19, 3, 5, 4, "#c9915a"); p(19, 3, 5, 1, "#a8743f"); p(20, 2, 1, 1, "#ffffff"); p(22, 2, 1, 1, "#ffd166"); p(21, 1, 1, 1, "#ef476f");
+    wheel(5, 12); wheel(19, 12);
   } else {               // 外送小綿羊：黃色車身＋後面的置物箱
     p(1, 5, 12, 5, "#f2c14e"); p(1, 5, 12, 1, "#ffe08a"); p(1, 9, 12, 1, "#c9a33a");
     p(3, 3, 8, 2, "#5a4636"); p(0, -1, 6, 5, "#5a636c"); p(0, -1, 6, 1, "#8a929a"); p(2, 1, 2, 1, "#f2c14e");
@@ -1150,25 +1158,53 @@ SCOOTERS.forEach((m, k) => {
 });
 const riderCache = new Map();
 function riderChibi(s, shirt){                                   // 騎車時一律戴安全帽（飛行員戴原本的飛行帽）
-  const key = s.id + shirt + "r"; if (riderCache.has(key)) return riderCache.get(key);
+  const key = s.id + shirt + "r" + s.model; if (riderCache.has(key)) return riderCache.get(key);
   const m = SCOOTERS[s.model];
   const look = [...s.look];
-  const img = chibiSprite({ ...s, look, id: s.id + 1000 }, shirt, s.pilot ? null : m);
+  const img = chibiSprite({ ...s, look, id: s.id + 1000 + s.model * 100 }, shirt, s.pilot ? null : m);
   riderCache.set(key, img); return img;
 }
-function drawRider(s, t){
-  const x = Math.round(s.x), y = Math.round(s.y), col = STATUS[s.status].color, dir = s.dir;
-  const m = SCOOTERS[s.model], bump = Math.floor(t / 120) % 2;
+function drawScooterRider(x, y, dir, model, chibiImg, pants, shoe, t){
+  const bump = Math.floor(t / 160) % 2;
   R(x - 11, y + 1, 23, 2, "rgba(74,42,26,.3)");                                 // 影子
   ctx.save(); ctx.translate(x, y); if (dir < 0) ctx.scale(-1, 1);
-  ctx.drawImage(riderChibi(s, col), 0, 0, 16, 15, -9, -24 - bump, 16, 15);     // 坐在座墊上（頭＋上半身）
-  const pants = PANTS[s.id % PANTS.length];
-  R(-2, -9 - bump, 6, 2, pants); R(3, -8 - bump, 2, 3, pants); R(3, -5 - bump, 3, 1, SHOES[s.id % SHOES.length]);   // 彎起來的腳
-  ctx.drawImage(m.img, -14, -18 - bump);                                         // 機車
+  ctx.drawImage(chibiImg, 0, 0, 16, 15, -9, -24 - bump, 16, 15);              // 坐在座墊上（頭＋上半身）
+  R(-2, -9 - bump, 6, 2, pants); R(3, -8 - bump, 2, 3, pants); R(3, -5 - bump, 3, 1, shoe);   // 彎起來的腳
+  ctx.drawImage(SCOOTERS[model].img, -14, -18 - bump);                          // 機車
   ctx.restore();
+  return bump;
+}
+function drawRider(s, t){
+  const x = Math.round(s.x), y = Math.round(s.y), col = STATUS[s.status].color;
+  const bump = drawScooterRider(x, y, s.dir, s.model, riderChibi(s, col), PANTS[s.id % PANTS.length], SHOES[s.id % SHOES.length], t);
   // 頭上狀態寶石
   R(x - 3, y - 31 - bump, 5, 5, "#4a2a1a"); R(x - 2, y - 30 - bump, 3, 3, col); R(x - 2, y - 30 - bump, 1, 1, "#ffffff");
   if (s === selected){ R(x - 12, y + 3, 25, 1, "#ffd166"); }
+}
+
+/* ---- 🛵 路過的機車：沿著步道一路騎過去，消失在畫面外（像飛機那樣） ---- */
+const MAX_ON_ROAD = 3;                                         // 路上同時最多 3 台機車
+const SHIRTS = ["#ee7f2d", "#5f8f9b", "#c9452f", "#7fb85a", "#8a6ab0", "#e8a23a"];
+const passers = [];
+let passerTimer = 3000;
+const onRoad = () => sprites.filter(s => s.ride).length + passers.length;
+const randModel = () => Math.floor(Math.random() * SCOOTERS.length);
+function spawnPasser(){
+  const dir = Math.random() < 0.5 ? 1 : -1, id = 3000 + Math.floor(Math.random() * 1e6);
+  const look = LOOKS[Math.floor(Math.random() * LOOKS.length)], model = randModel();
+  const fake = { id, look, hair: HAIR[id % HAIR.length], model, pilot: look[1].startsWith("pilot") };
+  passers.push({ x: dir > 0 ? -16 : W + 16, dir, model, img: riderChibi(fake, SHIRTS[id % SHIRTS.length]),
+                 pants: PANTS[id % PANTS.length], shoe: SHOES[id % SHOES.length] });
+}
+function updatePassers(t, dt){
+  if ((passerTimer -= dt) < 0){
+    passerTimer = rnd(4000, 9000);
+    if (onRoad() < MAX_ON_ROAD) spawnPasser();
+  }
+  for (let i = passers.length - 1; i >= 0; i--){
+    const p = passers[i]; p.x += p.dir * RIDE_SPEED * dt;
+    if (p.x < -20 || p.x > W + 20) passers.splice(i, 1);
+  }
 }
 
 /* ---- 飄過的雲 ---- */
@@ -1341,6 +1377,7 @@ function drawWindsock(t){                                       // 永齡辦公�
 /* 省電設定：每秒只畫 15 次（像素風本來就一格一格動，看起來沒差）；
    戰情室滑出畫面、或切到別的分頁時，動畫完全暫停 */
 const FRAME_MS = 1000 / 15;
+const WALK_SPEED = 0.013, RIDE_SPEED = 0.038;   // 走路／騎車速度（每毫秒幾格，數字越小越慢）
 let last = performance.now(), running = false;
 function frame(t){
   if (!running) return;
@@ -1352,7 +1389,7 @@ function frame(t){
     if (t > s.next){ changeStatus(s); s.next = t + rnd(6000, 18000); changed = true; }
     const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy);
     if (d > 0.6){
-      const v = Math.min(d, (s.ride ? 0.065 : 0.022) * dt);   // 騎車比走路快 3 倍
+      const v = Math.min(d, (s.ride ? RIDE_SPEED : WALK_SPEED) * dt);
       s.x += dx / d * v; s.y += dy / d * v;
       if (Math.abs(dx) > 0.3) s.dir = dx > 0 ? 1 : -1;
     }
@@ -1360,7 +1397,8 @@ function frame(t){
     else if (s.ride){ s.ride = false; s.idle = rnd(1500, 4000); if (s === selected) showTip(s); }   // 到了，下車
     else if ((s.idle -= dt) < 0){                      // 原地閒晃
       const z = ZONES[STATUS[s.status].zone];
-      if (s.rider && Math.random() < 0.4){              // 🛵 機車族出門兜一圈再回來
+      if (s.rider && Math.random() < 0.25 && onRoad() < MAX_ON_ROAD){   // 🛵 機車族出門兜一圈再回來
+        s.model = randModel();
         const back = [s.x, s.y], far = Math.round(rnd(10, W - 10));
         s.route = [[far, ROAD_Y], [back[0], ROAD_Y], back];
         s.tx = s.x; s.ty = ROAD_Y; s.ride = true; s.idle = rnd(1500, 4000);
@@ -1372,13 +1410,15 @@ function frame(t){
     }
   }
   if (changed){ renderLegend(); if (selected) showTip(selected); }
+  updatePassers(t, dt);
 
   ctx.drawImage(bg, 0, 0);
   clouds.forEach(c => { c.x += c.v * dt; if (c.x > W) c.x = -26; drawCloud(c); });
   paperPlanes.forEach(p => drawPaperPlane(p, dt));
   drawBiplane(t, dt);
   drawWindsock(t);
-  [...sprites].sort((a, b) => a.y - b.y).forEach(s => drawSprite(s, t));
+  [...sprites, ...passers.map(p => ({ passer: p, y: ROAD_Y }))].sort((a, b) => a.y - b.y)
+    .forEach(s => s.passer ? drawScooterRider(Math.round(s.passer.x), ROAD_Y, s.passer.dir, s.passer.model, s.passer.img, s.passer.pants, s.passer.shoe, t) : drawSprite(s, t));
   if (selected) moveTip(selected);
 }
 
