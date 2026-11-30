@@ -300,6 +300,29 @@ main{ padding-top:22px }
 .slogan::after{ content:" ‧‧‧‧ ✈"; color:var(--orange) }
 footer{ color:var(--muted) }
 
+
+/* ===== 手機版頂部與日期列（2026-11-30 依執秘標註調整） =====
+   1. 手機版不顯示右上角的人物頭像（左邊 LOGO 已經是同一位飛行員）
+   2.「分校快查」移到副標題「課輔行政系統｜入口分流頁」的右邊，同一排
+   3. 時間移到日期的右邊，同一排 */
+@media (max-width:640px){
+  .me{ display:none; }
+  .logo-img{ height:40px; }
+  .brand{ font-size:21px; gap:8px; }
+  .brand small{ font-size:12px; padding:1px 10px; }
+  .tools{ position:absolute; right:12px; bottom:15px; }
+  .pxbtn, .pxbtn.ghost{ font-size:14px; padding:5px 10px; }
+  .datebar{ flex-wrap:nowrap; }
+  .datebar .date{ font-size:15px; white-space:nowrap; }
+  .datebar .now{ font-size:18px; padding:0 8px; flex:none; }
+}
+@media (max-width:380px){
+  .logo-img{ height:34px; }
+  .brand{ font-size:19px; gap:6px; }
+  .brand small{ font-size:11px; padding:1px 7px; letter-spacing:.02em; }
+  .pxbtn, .pxbtn.ghost{ font-size:13px; padding:4px 7px; }
+  .tools{ right:8px; }
+}
 </style>
 </head>
 <body>
